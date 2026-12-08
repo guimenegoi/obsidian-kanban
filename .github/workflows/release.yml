@@ -6,7 +6,12 @@ on:
 permissions:
   contents: write
 jobs:
+  visual-evidence:
+    uses: ./.github/workflows/visual-validation.yml
+    secrets:
+      MENE_UI_TOKEN: ${{ secrets.MENE_UI_TOKEN }}
   release:
+    needs: visual-evidence
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

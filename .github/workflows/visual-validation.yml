@@ -1,0 +1,58 @@
+name: Visual evidence gate
+on:
+  workflow_call:
+    secrets:
+      MENE_UI_TOKEN:
+        required: true
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Checkout pinned visual comparator
+        uses: actions/checkout@v5
+        with:
+          repository: guimenegoi/mene-obsidian-ui
+          ref: 5e0f0845475d4fa655daca1ca43d9ddfe3d9d873
+          token: ${{ secrets.MENE_UI_TOKEN }}
+          path: .visual-shared
+      - name: Validate evidence and distribution identity
+        working-directory: .
+        run: |
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import fs from "node:fs";
+          import {createHash} from "node:crypto";
+          import {execFileSync} from "node:child_process";
+          const read = name => JSON.parse(fs.readFileSync(name, "utf8"));
+          const manifest = read("manifest.json");
+          const baseline = read("visual-evidence/baseline.json");
+          const candidate = read("visual-evidence/candidate.json");
+          assert.equal(baseline.pluginId, manifest.id);
+          assert.equal(candidate.pluginId, manifest.id);
+          // Evidence-only commits may follow the captured source commit.
+          // Every other tracked file must be identical to captured source.
+          assert.match(candidate.sourceCommit, /^[a-f0-9]{40}$/);
+          execFileSync("git", ["merge-base", "--is-ancestor", candidate.sourceCommit, "HEAD"]);
+          const changed = execFileSync("git", ["diff", "--name-only", candidate.sourceCommit, "HEAD", "--"], {encoding:"utf8"}).trim().split("\n").filter(Boolean);
+          const prefix = execFileSync("git", ["rev-parse", "--show-prefix"], {encoding:"utf8"}).trim();
+          assert.ok(changed.every(file => file.startsWith(prefix+"visual-evidence/")), "Source changed since capture: "+changed.join(", "));
+          for (const file of ["main.js","styles.css","manifest.json"]) {
+            assert.equal(createHash("sha256").update(fs.readFileSync(file)).digest("hex"), candidate.artifacts[file], file+" differs from reviewed candidate");
+          }
+          JS
+      - name: Compare approved baseline
+        working-directory: .
+        run: |
+          comparator=.visual-shared/scripts/visual-regression-compare.mjs
+          args=(visual-evidence/baseline.json visual-evidence/candidate.json)
+          if test -f visual-evidence/review.json; then args+=(visual-evidence/review.json); fi
+          node "$comparator" "${args[@]}"
