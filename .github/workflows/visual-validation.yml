@@ -1,9 +1,6 @@
 name: Visual evidence gate
 on:
   workflow_call:
-    secrets:
-      MENE_UI_TOKEN:
-        required: true
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,13 +14,22 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-      - name: Checkout pinned visual comparator
-        uses: actions/checkout@v5
-        with:
-          repository: guimenegoi/mene-obsidian-ui
-          ref: 5e0f0845475d4fa655daca1ca43d9ddfe3d9d873
-          token: ${{ secrets.MENE_UI_TOKEN }}
-          path: .visual-shared
+      - name: Verify vendored comparator provenance
+        run: |
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import fs from "node:fs";
+          import {createHash} from "node:crypto";
+          const dir = "tooling/visual-regression/";
+          const p = JSON.parse(fs.readFileSync(dir + "provenance.json", "utf8"));
+          assert.equal(p.schemaVersion, 1);
+          assert.equal(p.repository, "guimenegoi/mene-obsidian-ui");
+          assert.equal(p.sourcePath, "scripts/visual-regression-compare.mjs");
+          assert.equal(p.sourceCommit, "5e0f0845475d4fa655daca1ca43d9ddfe3d9d873");
+          assert.equal(p.version, "0.1.17");
+          assert.equal(p.sha256, "91d56048194dc602da8025a23145ab079cfd7c9685a8fca6d9f8399dfbf6fc17");
+          assert.equal(createHash("sha256").update(fs.readFileSync(dir + "visual-regression-compare.mjs")).digest("hex"), p.sha256);
+          JS
       - name: Validate evidence and distribution identity
         working-directory: .
         run: |
@@ -52,7 +58,7 @@ jobs:
       - name: Compare approved baseline
         working-directory: .
         run: |
-          comparator=.visual-shared/scripts/visual-regression-compare.mjs
+          comparator=tooling/visual-regression/visual-regression-compare.mjs
           args=(visual-evidence/baseline.json visual-evidence/candidate.json)
           if test -f visual-evidence/review.json; then args+=(visual-evidence/review.json); fi
           node "$comparator" "${args[@]}"

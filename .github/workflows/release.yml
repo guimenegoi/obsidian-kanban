@@ -8,8 +8,6 @@ permissions:
 jobs:
   visual-evidence:
     uses: ./.github/workflows/visual-validation.yml
-    secrets:
-      MENE_UI_TOKEN: ${{ secrets.MENE_UI_TOKEN }}
   release:
     needs: visual-evidence
     runs-on: ubuntu-latest

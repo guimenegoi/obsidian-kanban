@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "repository": "guimenegoi/mene-obsidian-ui",
+  "sourcePath": "scripts/visual-regression-compare.mjs",
+  "sourceCommit": "5e0f0845475d4fa655daca1ca43d9ddfe3d9d873",
+  "version": "0.1.17",
+  "sha256": "91d56048194dc602da8025a23145ab079cfd7c9685a8fca6d9f8399dfbf6fc17"
+}
